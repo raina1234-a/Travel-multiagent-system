@@ -1,13 +1,15 @@
+from pathlib import Path
 from typing import TypedDict
 
 from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 
-# Load GOOGLE_API_KEY from the .env file in the project root.
-load_dotenv()
+# Load GROQ_API_KEY from the .env file in the project root.
+project_root = Path(__file__).resolve().parents[2]
+load_dotenv(project_root / ".env")
 
 
 # Each day of the itinerary has a title and a list of activities.
@@ -16,7 +18,7 @@ class DayPlan(BaseModel):
     activities: list[str]
 
 
-# Gemini returns one numeric estimate for each category.
+# The model returns one numeric estimate for each category.
 class BudgetBreakdown(BaseModel):
     accommodation_usd: float = Field(ge=0)
     food_usd: float = Field(ge=0)
@@ -25,7 +27,7 @@ class BudgetBreakdown(BaseModel):
     buffer_usd: float = Field(ge=0)
 
 
-# This defines the structure we want Gemini to return.
+# This defines the structure we want the model to return.
 class Itinerary(BaseModel):
     overview: str
     days: list[DayPlan]
@@ -43,15 +45,12 @@ class TravelState(TypedDict):
     budget_message: str
 
 
-# Configure Gemini to return data matching the Itinerary structure.
-model = ChatGoogleGenerativeAI(model="gemini-3.8-flash")
-structured_model = model.with_structured_output(
-    schema=Itinerary.model_json_schema(),
-    method="json_schema",
-)
+# Configure Groq to return data matching the Itinerary structure.
+model = ChatGroq(model="openai/gpt-oss-20b", temperature=0)
+structured_model = model.with_structured_output(Itinerary)
 
 
-# Node 1: Ask Gemini to create the itinerary and cost estimates.
+# Node 1: Ask the model to create the itinerary and cost estimates.
 def create_itinerary(state: TravelState) -> dict:
     prompt = f"""
     Create a draft {state['number_of_days']}-day itinerary for
@@ -174,7 +173,7 @@ for day_number, day in enumerate(itinerary.days, start=1):
         print(f"- {activity}")
 
 
-# Display the estimates Gemini returned.
+# Display the estimates returned by the model.
 print("\nEstimated budget breakdown:")
 
 for category, amount in itinerary.budget.model_dump().items():

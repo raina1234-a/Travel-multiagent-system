@@ -1,7 +1,8 @@
 ﻿langgraph
 langchain
-langchain-google-genai
+langchain-groq
 python-dotenv
 fastapi
 uvicorn[standard]
 httpx
+streamlit
